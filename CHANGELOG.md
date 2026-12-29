@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.4.3
+
+- Send a push when another plugin blocks an issue or changes its unblock
+  descriptor and the current unblock step belongs to a person. Updates for
+  the same blocked episode still produce only one push.
+
 ## 0.4.2
 
 Fix release. No new capability, setting or trigger.

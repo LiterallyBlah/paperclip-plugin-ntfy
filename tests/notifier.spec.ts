@@ -115,6 +115,44 @@ describe("trigger filtering", () => {
     expect(outcome).toBe("sent");
   });
 
+  it("notifies once when a plugin patch blocks an issue and another event reports the same transition", async () => {
+    const s = setup();
+    blockIssue(s, "board");
+    const patch = { status: "blocked" };
+    const _previous = { status: "in_progress" };
+    await expect(s.notifier.handle(issueUpdated({ identifier: "EX-42", patch, _previous }))).resolves.toBe("sent");
+    await expect(s.notifier.handle(issueUpdated({ status: "blocked", _previous }))).resolves.toBe("duplicate");
+    expect(s.requests).toHaveLength(1);
+  });
+
+  it("checks the current owner when a plugin patch changes only the unblock descriptor", async () => {
+    const s = setup();
+    const owner = { userId: USER_ID };
+    const update = issueUpdated({
+      identifier: "EX-42",
+      patch: { unblockDescriptor: { owner, action: "Confirm" } },
+      _previous: { unblockDescriptor: null },
+    });
+    blockIssue(s, { agentId: AGENT_ID });
+    await expect(s.notifier.handle(update)).resolves.toBe("not_eligible");
+    blockIssue(s, owner);
+    await expect(s.notifier.handle(update)).resolves.toBe("sent");
+    expect(s.requests).toHaveLength(1);
+  });
+
+  it("ignores a plugin patch without a transition or a relevant descriptor change", async () => {
+    const s = setup();
+    blockIssue(s, "board");
+    for (const payload of [
+      { patch: { status: "blocked" } },
+      { patch: { status: "blocked" }, _previous: { status: "blocked" } },
+      { patch: { status: "done", unblockDescriptor: null }, _previous: { status: "blocked" } },
+    ]) {
+      await expect(s.notifier.handle(issueUpdated(payload))).resolves.toBe("ignored");
+    }
+    expect(s.requests).toHaveLength(0);
+  });
+
   it("does not notify for a blocker owned by an agent or with no descriptor", async () => {
     const s = setup();
     const update = issueUpdated({ status: "blocked", changes: { status: { from: "todo", to: "blocked" } } });

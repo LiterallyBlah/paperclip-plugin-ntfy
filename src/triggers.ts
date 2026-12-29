@@ -173,13 +173,16 @@ function classifyIssueUpdated(event: EventLike, payload: Record<string, unknown>
   if (!issueId) return null;
   const changes = asRecord(payload.changes) ?? {};
   const statusChange = asRecord(changes.status);
+  // ctx.issues.update logs the new fields under patch and keeps _previous at the top level.
+  const patch = asRecord(payload.patch) ?? {};
+  const status = payload.status !== undefined ? payload.status : patch.status;
   const previous = asRecord(payload._previous);
   const enteredBlocked = statusChange
     ? statusChange.to === "blocked" && statusChange.from !== "blocked"
-    : payload.status === "blocked" && previous !== null && "status" in previous && previous.status !== "blocked";
-  const descriptorChanged = "unblockDescriptor" in changes;
+    : status === "blocked" && previous !== null && "status" in previous && previous.status !== "blocked";
+  const descriptorChanged = "unblockDescriptor" in changes || "unblockDescriptor" in patch;
   if (!enteredBlocked && !descriptorChanged) return null;
-  if (!enteredBlocked && payload.status !== undefined && payload.status !== "blocked") return null;
+  if (!enteredBlocked && status !== undefined && status !== "blocked") return null;
   return { kind: "blocker", companyId: event.companyId, issueId };
 }
 
